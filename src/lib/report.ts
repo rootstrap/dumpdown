@@ -297,17 +297,22 @@ export function buildReport<T extends ReportEntry>(
 		})),
 		...leafNodes.values()
 	];
-	const sankeyLinks = [...links].map(([key, ms]) => {
-		const [source, target] = JSON.parse(key) as [string, string];
-		return { source, target, hours: toHours(ms) };
-	});
+	// Links that round to 0 h (a few seconds) would break the Sankey layout, so they are left
+	// out of the chart, with any node they leave unlinked; the totals still count them.
+	const sankeyLinks = [...links]
+		.map(([key, ms]) => {
+			const [source, target] = JSON.parse(key) as [string, string];
+			return { source, target, hours: toHours(ms) };
+		})
+		.filter((link) => link.hours > 0);
+	const linked = new Set(sankeyLinks.flatMap((l) => [l.source, l.target]));
 
 	return {
 		entries: rows,
 		totals: categoryTotals,
 		totalMs: categoryTotals.reduce((sum, t) => sum + t.ms, 0),
 		overlapMs: resolved.overlapMs,
-		sankey: { nodes, links: sankeyLinks }
+		sankey: { nodes: nodes.filter((n) => linked.has(n.id)), links: sankeyLinks }
 	};
 }
 

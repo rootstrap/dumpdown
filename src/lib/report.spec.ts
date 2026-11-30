@@ -273,6 +273,18 @@ describe('buildReport', () => {
 		}
 	});
 
+	it('leaves links that round to 0 h out of the Sankey but counts them in the totals', () => {
+		const blip = {
+			...entry('timer', '14:00', '14:00', 'Switched'),
+			end_at: '2026-11-02T14:00:05.000Z'
+		};
+		const report = buildReport([entry('timer', '09:00', '10:00', 'Build'), blip], categories, []);
+		expect(report.totalMs).toBe(HOUR + 5000);
+		expect(report.sankey.nodes.map((n) => n.id)).toEqual(['s:timer', 'c:none', 't:Build']);
+		expect(report.sankey.links.map((l) => l.target)).toEqual(['c:none', 't:Build']);
+		expect(buildReport([blip], categories, []).sankey).toEqual({ nodes: [], links: [] });
+	});
+
 	it('is empty without entries', () => {
 		expect(buildReport([], categories, rules)).toEqual({
 			entries: [],

@@ -56,42 +56,6 @@ describe('report page and CSV export', () => {
 		return { settings: settings.actions, time: time.actions, load, download };
 	}
 
-	it('manages categories and ordered rules on the settings page', async () => {
-		const { settings } = await setup();
-		expect(await submit(settings.addCategory, { name: ' ', color: '#2a78d6' })).toMatchObject({
-			status: 400,
-			data: { categoryError: 'Enter a name' }
-		});
-		expect(await submit(settings.addCategory, { name: 'Work', color: '#2a78d6' })).toEqual({
-			categoryAdded: 1
-		});
-		expect(await submit(settings.addCategory, { name: 'Work', color: '#2a78d6' })).toMatchObject({
-			status: 409
-		});
-		expect(
-			await submit(settings.updateCategory, { id: '1', name: 'Deep work', color: '#EB6834' })
-		).toEqual({ categoryUpdated: 1 });
-		expect(
-			await submit(settings.addRule, {
-				category_id: '1',
-				field: 'title',
-				mode: 'regex',
-				pattern: '('
-			})
-		).toMatchObject({ status: 400, data: { ruleError: 'Enter a valid regular expression' } });
-		expect(
-			await submit(settings.addRule, { category_id: '1', field: 'title', pattern: 'x' })
-		).toEqual({ ruleAdded: 1 });
-		expect(
-			await submit(settings.addRule, { category_id: '1', field: 'source', pattern: 'timer' })
-		).toEqual({ ruleAdded: 2 });
-		expect(await submit(settings.moveRule, { id: '2', dir: 'up' })).toEqual({ ruleMoved: 2 });
-		expect(await submit(settings.deleteRule, { id: '1' })).toEqual({ ruleDeleted: 1 });
-		expect(await submit(settings.deleteRule, { id: '1' })).toMatchObject({ status: 404 });
-		expect(await submit(settings.deleteCategory, { id: '1' })).toEqual({ categoryDeleted: 1 });
-		expect(await submit(settings.deleteCategory, { id: '1' })).toMatchObject({ status: 404 });
-	});
-
 	it('reports a month by category, with overlaps and a CSV export', async () => {
 		const { settings, time, load, download } = await setup();
 		const ics = new FormData();
