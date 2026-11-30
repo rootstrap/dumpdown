@@ -63,9 +63,9 @@ DUMPDOWN_API_TOKEN=paste-the-output-of-openssl-rand-hex-32
 TZ=Europe/Berlin
 ```
 
-### Prebuilt image
+## Prebuilt image
 
-Each release tag (`v*`) publishes a multi-arch image (`linux/amd64`, `linux/arm64`) to the GitHub
+Starting with the first tagged release, each release tag (`v*`) publishes a multi-arch image (`linux/amd64`, `linux/arm64`) to the GitHub
 Container Registry:
 
 ```sh

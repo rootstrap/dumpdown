@@ -44,8 +44,9 @@ async function waitForHealth(timeoutMs = 30_000): Promise<void> {
 const dataDir = mkdtempSync(join(tmpdir(), 'dumpdown-demo-'));
 const server = spawn('node', ['build'], {
 	stdio: 'inherit',
+	// Only what the app needs, so local settings (LLM endpoint, tokens) never show up in pictures.
 	env: {
-		...process.env,
+		PATH: process.env.PATH,
 		PORT: String(PORT),
 		ORIGIN,
 		DATABASE_PATH: join(dataDir, 'dumpdown.db'),
