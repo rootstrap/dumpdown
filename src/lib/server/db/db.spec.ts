@@ -5,6 +5,7 @@ import { openDatabase, resolveDatabasePath } from './open';
 import { createTestDb, tempDbPath } from '../testing/db';
 
 const EXPECTED_TABLES = [
+	'calendars',
 	'categories',
 	'category_rules',
 	'dumps',
