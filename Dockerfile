@@ -1,6 +1,10 @@
 # syntax=docker/dockerfile:1
 
 FROM node:24-bookworm-slim AS build
+# better-sqlite3 ships prebuilt binaries, but npm still runs node-gyp, which needs a toolchain.
+RUN apt-get update \
+	&& apt-get install -y --no-install-recommends python3 make g++ \
+	&& rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
 RUN npm ci
