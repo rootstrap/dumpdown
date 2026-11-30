@@ -105,7 +105,7 @@ describe('settings and time pages', () => {
 
 		expect(await upload(fixture('recurring.ics'))).toMatchObject({
 			file: 'export.ics',
-			imported: { added: 21 }
+			imported: { added: 25 }
 		});
 		expect(await upload(fixture('recurring.ics'))).toMatchObject({
 			imported: { added: 0, updated: 0 }
@@ -115,6 +115,6 @@ describe('settings and time pages', () => {
 			data: { error: expect.stringMatching(/iCalendar/) as string }
 		});
 		expect(await submit(time.actions.upload, new FormData())).toMatchObject({ status: 400 });
-		expect(await submit(time.actions.clearUploads)).toEqual({ cleared: 21 });
+		expect(await submit(time.actions.clearUploads)).toEqual({ cleared: 25 });
 	});
 });

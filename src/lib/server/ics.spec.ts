@@ -127,6 +127,21 @@ describe('expandIcs', () => {
 
 	it('rejects text that is not a calendar', () => {
 		expect(() => expandIcs('hello', window)).toThrow(IcsError);
+		expect(() => expandIcs(`<html>${'x'.repeat(5000)}</html>`, window)).toThrow(
+			expect.objectContaining({ message: expect.stringMatching(/^.{1,250}$/s) as string })
+		);
 		expect(() => expandIcs('BEGIN:VCARD\nEND:VCARD', window)).toThrow(IcsError);
+	});
+	it('applies a UTC UNTIL and EXDATE to series in other zones', () => {
+		const starts = (uid: string) =>
+			expand('recurring.ics')
+				.filter((o) => o.uid === uid)
+				.map((o) => o.start);
+		expect(starts('ny-split@example.com')).toEqual(['2026-11-02T14:00:00.000Z']);
+		expect(starts('berlin-until@example.com')).toEqual([
+			'2026-11-02T08:00:00.000Z',
+			'2026-11-09T08:00:00.000Z',
+			'2026-11-16T08:00:00.000Z'
+		]);
 	});
 });

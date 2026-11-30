@@ -107,7 +107,7 @@ describe('syncCalendar', () => {
 		const cal = createCalendar(db, { name: 'Work', url: URL });
 		const recurring = fixture('recurring.ics');
 
-		expect(await sync(db, cal.id, feed(recurring))).toEqual({ added: 21, updated: 0, removed: 0 });
+		expect(await sync(db, cal.id, feed(recurring))).toEqual({ added: 25, updated: 0, removed: 0 });
 		const first = entries(db, cal.id);
 		expect(await sync(db, cal.id, feed(recurring))).toEqual({ added: 0, updated: 0, removed: 0 });
 		expect(entries(db, cal.id)).toEqual(first);

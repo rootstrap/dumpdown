@@ -60,7 +60,7 @@ export function expandIcs(text: string, options: ExpandOptions): Occurrence[] {
 		for (const vevent of overrides) {
 			// An override without a master in the feed still stands on its own.
 			const event = new ICAL.Event(vevent, { exceptions: [] });
-			const key = toUtc(event.recurrenceId, vevent, 'recurrence-id', ctx);
+			const key = toUtc(event.recurrenceId, tzidOf(vevent.getFirstProperty('recurrence-id')), ctx);
 			overridden.add(key);
 			const occurrence = toOccurrence(uid, key, event.startDate, event.endDate, vevent, ctx);
 			if (occurrence) occurrences.push(occurrence);
@@ -81,7 +81,8 @@ function parseCalendar(text: string): ICAL.Component {
 		const jcal = ICAL.parse(text) as unknown[];
 		root = new ICAL.Component((typeof jcal[0] === 'string' ? jcal : jcal[0]) as unknown[]);
 	} catch (error) {
-		const reason = error instanceof Error ? error.message : String(error);
+		// ical.js quotes the offending line, which may be a whole HTML login page.
+		const reason = (error instanceof Error ? error.message : String(error)).slice(0, 200);
 		throw new IcsError(`Not a valid iCalendar file: ${reason}`);
 	}
 	if (root.name !== 'vcalendar') throw new IcsError('Not a valid iCalendar file: no VCALENDAR');
@@ -101,17 +102,38 @@ function* expandMaster(
 	// Pass `exceptions` explicitly: otherwise ical.js relates every RECURRENCE-ID in the file,
 	// whatever its UID. Overrides are handled by the caller.
 	const event = new ICAL.Event(vevent, { exceptions: [] });
+	const startTzid = tzidOf(vevent.getFirstProperty('dtstart'));
 	if (!event.isRecurring()) {
-		const key = toUtc(event.startDate, vevent, 'dtstart', ctx);
+		const key = toUtc(event.startDate, startTzid, ctx);
 		const occurrence = toOccurrence(uid, key, event.startDate, event.endDate, vevent, ctx);
 		if (occurrence) yield occurrence;
 		return;
 	}
+
+	// ical.js sees our TZID times as floating, so it would compare a UTC UNTIL or EXDATE with
+	// wall-clock times. Apply both here by UTC instant instead.
+	let until: string | undefined;
+	for (const rrule of vevent.getAllProperties('rrule')) {
+		const recur = rrule.getFirstValue() as ICAL.Recur;
+		if (recur.until?.zone?.tzid !== 'UTC') continue;
+		const limit = toUtc(recur.until, undefined, ctx);
+		if (!until || limit > until) until = limit;
+		recur.until = null;
+		rrule.setValue(recur);
+	}
+	const excluded = new Set<string>();
+	for (const exdate of vevent.getAllProperties('exdate')) {
+		for (const value of exdate.getValues() as ICAL.Time[]) {
+			excluded.add(toUtc(value, tzidOf(exdate), ctx));
+		}
+	}
+
+	const to = ctx.to.toISOString();
 	const iterator = event.iterator();
 	for (let i = 0, next = iterator.next(); next && i < MAX_ITERATIONS; i++, next = iterator.next()) {
-		const key = toUtc(next, vevent, 'dtstart', ctx);
-		if (key >= ctx.to.toISOString()) break;
-		if (overridden.has(key)) continue;
+		const key = toUtc(next, startTzid, ctx);
+		if (key >= to || (until && key > until)) break;
+		if (overridden.has(key) || excluded.has(key)) continue;
 		// ical.js derives each occurrence's end from its start, so it is in DTSTART's zone.
 		const { startDate, endDate } = event.getOccurrenceDetails(next);
 		const occurrence = toOccurrence(uid, key, startDate, endDate, vevent, ctx, 'dtstart');
@@ -134,9 +156,9 @@ function toOccurrence(
 	const allDay = startDate.isDate;
 	if (allDay && !ctx.includeAllDay) return null;
 
-	const start = toUtc(startDate, vevent, 'dtstart', ctx);
+	const start = toUtc(startDate, tzidOf(vevent.getFirstProperty('dtstart')), ctx);
 	if (start < ctx.from.toISOString() || start >= ctx.to.toISOString()) return null;
-	const end = toUtc(endDate, vevent, endProp, ctx);
+	const end = toUtc(endDate, tzidOf(vevent.getFirstProperty(endProp)), ctx);
 	const title = String(vevent.getFirstPropertyValue('summary') ?? '').trim();
 	return { uid, occurrenceStart, start, end: end > start ? end : start, title, allDay };
 }
@@ -146,17 +168,18 @@ function toOccurrence(
  * an unknown TZID silently becomes floating. So: UTC as is, an IANA TZID via `Intl`, else the
  * VTIMEZONE from the same file (e.g. Outlook's "W. Europe Standard Time"), else the default zone.
  */
-function toUtc(time: ICAL.Time, vevent: ICAL.Component, prop: string, ctx: Context): string {
+function toUtc(time: ICAL.Time, tzid: string | undefined, ctx: Context): string {
 	const wall = Date.UTC(time.year, time.month - 1, time.day, time.hour, time.minute, time.second);
 	if (time.zone?.tzid === 'UTC') return new Date(wall).toISOString();
-
-	const tzid = time.isDate
-		? undefined
-		: (vevent.getFirstProperty(prop)?.getParameter('tzid') as string | undefined);
+	if (time.isDate) tzid = undefined;
 	if (tzid && isIanaZone(tzid)) return new Date(wallToUtc(wall, tzid)).toISOString();
 	const vtimezone = tzid ? ctx.zones.get(tzid) : undefined;
 	if (vtimezone) return new Date(wall - vtimezone.utcOffset(time) * 1000).toISOString();
 	return new Date(wallToUtc(wall, ctx.defaultZone)).toISOString();
+}
+
+function tzidOf(property: ICAL.Property | null | undefined): string | undefined {
+	return (property?.getParameter('tzid') as string | undefined) ?? undefined;
 }
 
 const formats = new Map<string, Intl.DateTimeFormat | null>();
