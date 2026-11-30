@@ -75,6 +75,26 @@ all-day events_.
 ICS links are secrets: the app only shows their host and never logs them. Calendars are the only
 URLs the app fetches besides the LLM endpoint.
 
+## Time
+
+**Time** lists a month of entries from every source (calendar, timer, manual, import) with a
+badge for each. Timer, manual and imported entries can be edited or deleted; calendar entries
+follow their calendar, since the next sync would undo a change.
+
+- **Timer:** start it with a description and project; it shows in the header on every page.
+  Only one timer runs at a time, so starting another stops the running one.
+- **Manual entry:** add a finished entry with its start and end.
+- **CSV import:** upload a _detailed_ report exported from Toggl Track or Clockify, or any CSV
+  with a start and an end or a duration (plus optional description and project columns, guessed
+  from the header or chosen by name). _Preview_ shows the first rows and any problems without
+  saving; rows that cannot be read are listed by line and skipped. Importing the same rows again
+  adds nothing. Dates such as `01/02/2026` are read month first unless the file shows otherwise
+  or you choose day first.
+
+Times are shown and entered in the server's `TZ` (UTC in Docker unless you set it), and CSV
+times without an offset are read in that zone too. Raise `BODY_SIZE_LIMIT` if a large export is
+rejected with 413.
+
 ## Capture API
 
 Send a dump from anywhere with `POST /api/dumps` and `Authorization: Bearer $DUMPDOWN_API_TOKEN`.

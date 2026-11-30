@@ -1,11 +1,22 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import favicon from '#lib/assets/favicon.svg';
 	import { navItems } from '#lib/nav.ts';
+	import { formatElapsed } from '#lib/time.ts';
 	import type { LayoutProps } from './$types';
 
-	let { children }: LayoutProps = $props();
+	let { children, data }: LayoutProps = $props();
+
+	// Ticks only in the browser, so the server-rendered page never shows a stale clock.
+	let now = $state<number | null>(null);
+	$effect(() => {
+		if (!data.timer) return;
+		now = Date.now();
+		const tick = setInterval(() => (now = Date.now()), 1000);
+		return () => clearInterval(tick);
+	});
 </script>
 
 <svelte:head>
@@ -24,6 +35,21 @@
 			</a>
 		{/each}
 	</nav>
+	{#if data.timer}
+		<form class="timer" method="POST" action="{resolve('/time')}?/stopTimer" use:enhance>
+			<span class="dot" aria-hidden="true"></span>
+			<span class="what">
+				{data.timer.title || 'Timer'}{#if data.timer.project}
+					<span class="muted">· {data.timer.project}</span>{/if}
+			</span>
+			{#if now !== null}
+				<time datetime={data.timer.start_at}>
+					{formatElapsed(now - Date.parse(data.timer.start_at))}
+				</time>
+			{/if}
+			<button type="submit">Stop</button>
+		</form>
+	{/if}
 </header>
 
 <main>
@@ -90,6 +116,46 @@
 	nav a[aria-current='page'] {
 		color: var(--fg);
 		background: color-mix(in srgb, var(--accent) 15%, transparent);
+	}
+
+	.timer {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		margin-left: auto;
+		font-size: 0.875rem;
+	}
+
+	.timer .what {
+		max-width: 16rem;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.timer time {
+		font-variant-numeric: tabular-nums;
+	}
+
+	.timer .muted {
+		color: var(--muted);
+	}
+
+	.dot {
+		width: 0.5rem;
+		height: 0.5rem;
+		border-radius: 50%;
+		background: #cf222e;
+	}
+
+	.timer button {
+		padding: 0.15rem 0.75rem;
+		font: inherit;
+		color: var(--fg);
+		background: transparent;
+		border: 1px solid var(--border);
+		border-radius: 6px;
+		cursor: pointer;
 	}
 
 	main {

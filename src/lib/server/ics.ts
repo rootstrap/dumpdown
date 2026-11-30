@@ -1,4 +1,5 @@
 import ICAL from 'ical.js';
+import { isIanaZone, wallToUtc } from './zone';
 
 /** One concrete calendar event occurrence, with UTC ISO timestamps. */
 export interface Occurrence {
@@ -180,58 +181,4 @@ function toUtc(time: ICAL.Time, tzid: string | undefined, ctx: Context): string 
 
 function tzidOf(property: ICAL.Property | null | undefined): string | undefined {
 	return (property?.getParameter('tzid') as string | undefined) ?? undefined;
-}
-
-const formats = new Map<string, Intl.DateTimeFormat | null>();
-
-function zoneFormat(zone: string): Intl.DateTimeFormat | null {
-	if (!formats.has(zone)) {
-		let format: Intl.DateTimeFormat | null = null;
-		try {
-			format = new Intl.DateTimeFormat('en-US', {
-				timeZone: zone,
-				hourCycle: 'h23',
-				year: 'numeric',
-				month: 'numeric',
-				day: 'numeric',
-				hour: 'numeric',
-				minute: 'numeric',
-				second: 'numeric'
-			});
-		} catch {
-			// Not a zone this runtime knows.
-		}
-		formats.set(zone, format);
-	}
-	return formats.get(zone) ?? null;
-}
-
-function isIanaZone(zone: string): boolean {
-	return zoneFormat(zone) !== null;
-}
-
-/** Offset of `zone` from UTC at instant `ms`, in milliseconds. */
-function zoneOffset(ms: number, zone: string): number {
-	const parts = Object.fromEntries(
-		zoneFormat(zone)!
-			.formatToParts(ms)
-			.map((p) => [p.type, Number(p.value)])
-	);
-	const asUtc = Date.UTC(
-		parts.year,
-		parts.month - 1,
-		parts.day,
-		parts.hour,
-		parts.minute,
-		parts.second
-	);
-	return asUtc - Math.floor(ms / 1000) * 1000;
-}
-
-/** The instant at which the wall clock in `zone` shows `wall` (wall time encoded as UTC). */
-export function wallToUtc(wall: number, zone: string): number {
-	if (!isIanaZone(zone)) return wall;
-	const first = wall - zoneOffset(wall, zone);
-	const offset = zoneOffset(first, zone);
-	return wall - offset;
 }

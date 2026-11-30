@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { relativeTime } from './time';
+import { formatDuration, formatElapsed, relativeTime } from './time';
 
 const now = new Date('2026-11-30T12:00:00.000Z');
 const ago = (seconds: number) => new Date(now.getTime() - seconds * 1000).toISOString();
@@ -17,5 +17,20 @@ describe('relativeTime', () => {
 
 	it('treats small clock skew into the future as now', () => {
 		expect(relativeTime(ago(-20), now)).toBe('just now');
+	});
+});
+
+describe('formatDuration and formatElapsed', () => {
+	it('formats durations in hours and minutes', () => {
+		expect(formatDuration(0)).toBe('0 min');
+		expect(formatDuration(45 * 60_000)).toBe('45 min');
+		expect(formatDuration(60 * 60_000)).toBe('1 h');
+		expect(formatDuration(90 * 60_000)).toBe('1 h 30 min');
+	});
+
+	it('formats a running timer as a clock', () => {
+		expect(formatElapsed(309_000)).toBe('0:05:09');
+		expect(formatElapsed(12 * 3600_000)).toBe('12:00:00');
+		expect(formatElapsed(-5000)).toBe('0:00:00');
 	});
 });
