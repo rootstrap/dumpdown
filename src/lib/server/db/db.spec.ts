@@ -140,6 +140,30 @@ describe('schema', () => {
 		expect(db.prepare('SELECT COUNT(*) FROM time_entries').pluck().get()).toBe(0);
 	});
 
+	it('keeps category rules when rebuilding category_rules', () => {
+		const db = new Database(':memory:');
+		db.pragma('foreign_keys = ON');
+		migrate(
+			db,
+			bundledMigrations.filter((m) => m.version < 6)
+		);
+		db.prepare("INSERT INTO categories (id, name) VALUES (1, 'Work')").run();
+		db.prepare(
+			"INSERT INTO category_rules (category_id, field, pattern, priority) VALUES (1, 'project', 'acme', 2)"
+		).run();
+		expect(migrate(db)).toContain(6);
+		expect(
+			db.prepare('SELECT category_id, field, mode, pattern, priority FROM category_rules').all()
+		).toEqual([
+			{ category_id: 1, field: 'project', mode: 'keyword', pattern: 'acme', priority: 2 }
+		]);
+		db.prepare(
+			"INSERT INTO category_rules (category_id, field, pattern) VALUES (1, 'source', 'timer')"
+		).run();
+		db.prepare('DELETE FROM categories WHERE id = 1').run();
+		expect(db.prepare('SELECT COUNT(*) FROM category_rules').pluck().get()).toBe(0);
+	});
+
 	it('enforces foreign keys', () => {
 		const db = createTestDb();
 		expect(() =>

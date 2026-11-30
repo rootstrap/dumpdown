@@ -74,3 +74,19 @@ export function parseCsv(text: string, delimiter = detectDelimiter(text)): CsvRe
 	if (field !== '' || fields.length > 0) endRecord();
 	return records;
 }
+
+/** Cells a spreadsheet would run as a formula (CSV injection), unless prefixed with `'`. */
+const FORMULA_START = /^[=+\-@\t\r]/;
+
+/**
+ * Write RFC 4180 CSV with CRLF line endings. Text cells that a spreadsheet would read as a
+ * formula get a leading `'`; numbers are written as they are.
+ */
+export function toCsv(rows: (string | number)[][]): string {
+	const cell = (value: string | number) => {
+		if (typeof value === 'number') return String(value);
+		const text = FORMULA_START.test(value) ? `'${value}` : value;
+		return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+	};
+	return rows.map((row) => row.map(cell).join(',') + '\r\n').join('');
+}

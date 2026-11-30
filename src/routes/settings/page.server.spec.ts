@@ -48,7 +48,7 @@ describe('settings and time pages', () => {
 				syncMinutes: number;
 			};
 
-		expect(load()).toEqual({ calendars: [], includeAllDay: false, syncMinutes: 30 });
+		expect(load()).toMatchObject({ calendars: [], includeAllDay: false, syncMinutes: 30 });
 		expect(await submit(settings.actions.add, { name: 'Work', url: 'ftp://x' })).toMatchObject({
 			status: 400
 		});

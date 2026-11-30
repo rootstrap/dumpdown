@@ -95,6 +95,24 @@ Times are shown and entered in the server's `TZ` (UTC in Docker unless you set i
 times without an offset are read in that zone too. Raise `BODY_SIZE_LIMIT` if a large export is
 rejected with 413.
 
+## Report
+
+**Report** shows where a month went: an ECharts Sankey from source (Calendar, Timer, Manual,
+Import) to category to project, with hours on each link (entries without a project appear by
+title), and a table of hours per category and project. Pick a month, and use _Export CSV_ to
+download the month's entries with their category and hours. Like **Time**, a month holds the
+entries that start in it; a running timer counts once it stops.
+
+Categories and their colors are set on **Settings**, along with rules that assign them. A rule
+matches an entry's source, or its project or title by keyword (case-insensitive substring) or
+regular expression (case-insensitive). Rules are tried in order and the first match wins; entries
+no rule matches are _Uncategorized_. Move a rule up or down to change its precedence.
+
+Calendar blocks often overlap time you tracked (timer, manual or imported entries). The report
+shows how much overlaps. By default both are counted; tick _Tracked time wins over calendar_ to
+count overlapping time only for the tracked entry. The CSV has the entry's full hours and the
+hours counted with the chosen option.
+
 ## Capture API
 
 Send a dump from anywhere with `POST /api/dumps` and `Authorization: Bearer $DUMPDOWN_API_TOKEN`.
