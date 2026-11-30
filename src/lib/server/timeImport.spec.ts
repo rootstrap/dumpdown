@@ -48,6 +48,8 @@ describe('parseDateTime and parseDuration', () => {
 		expect(parseDateTime('11/02/2026 12:05 AM', 'mdy', 'UTC')).toBe('2026-11-02T00:05:00.000Z');
 		expect(parseDateTime('02/11/2026 9:00', 'dmy', 'UTC')).toBe('2026-11-02T09:00:00.000Z');
 		expect(parseDateTime('02.11.2026 9:00', 'mdy', 'UTC')).toBe('2026-11-02T09:00:00.000Z');
+		expect(parseDateTime('11-02-2026 9:00', 'mdy', 'UTC')).toBe('2026-11-02T09:00:00.000Z');
+		expect(parseDateTime('11-02-2026 9:00', 'dmy', 'UTC')).toBe('2026-02-11T09:00:00.000Z');
 		expect(parseDateTime('2026-11-02', 'mdy', NEW_YORK)).toBe('2026-11-02T05:00:00.000Z');
 	});
 
@@ -72,6 +74,8 @@ describe('parseDateTime and parseDuration', () => {
 		expect(detectDateOrder(['01/02/2026', '25/02/2026'])).toBe('dmy');
 		expect(detectDateOrder(['11/13/2026 1:00 PM'])).toBe('mdy');
 		expect(detectDateOrder(['01/02/2026', '2026-11-02'])).toBeNull();
+		expect(detectDateOrder(['11-02-2026', '11-13-2026'])).toBe('mdy');
+		expect(detectDateOrder(['13-02-2026'])).toBe('dmy');
 	});
 });
 
@@ -180,6 +184,18 @@ describe('parseTimeCsv', () => {
 			/neither end nor duration/
 		);
 		expect(() => parseTimeCsv('Start,End\n"2026-11-01 09:00,x')).toThrow(CsvError);
+	});
+
+	it('reads dashed dates in the detected or chosen order', () => {
+		const csv = 'Start,End\n11-02-2026 09:00,11-02-2026 10:00\n11-13-2026 09:00,11-13-2026 10:00';
+		expect(parseTimeCsv(csv, { zone: 'UTC' }).rows.map((r) => r.start)).toEqual([
+			'2026-11-02T09:00:00.000Z',
+			'2026-11-13T09:00:00.000Z'
+		]);
+		const ambiguous = 'Start,End\n01-02-2026 09:00,01-02-2026 10:00';
+		expect(parseTimeCsv(ambiguous, { zone: 'UTC', dateOrder: 'dmy' }).rows[0].start).toBe(
+			'2026-02-01T09:00:00.000Z'
+		);
 	});
 });
 

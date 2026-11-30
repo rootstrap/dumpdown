@@ -181,13 +181,13 @@ const OFFSET_DATETIME =
 const LOCAL_DATETIME =
 	/^(\d{1,4})([-/.])(\d{1,2})\2(\d{1,4})(?:[T ]+(\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?\s*([ap]\.?m\.?)?)?$/i;
 
-/** Numeric day-month-year parts of a slash date with the year last, for deciding the order. */
+/** The first two parts of a `/` or `-` date with the year last, for deciding the order. */
 function slashParts(value: string): [number, number] | null {
-	const m = /^(\d{1,2})\/(\d{1,2})\/\d{4}\b/.exec(value.trim());
-	return m ? [Number(m[1]), Number(m[2])] : null;
+	const m = /^(\d{1,2})([/-])(\d{1,2})\2\d{4}\b/.exec(value.trim());
+	return m ? [Number(m[1]), Number(m[3])] : null;
 }
 
-/** Month or day first for `01/02/2026`-style dates, decided by any value that rules one out. */
+/** Month or day first for `01/02/2026` or `01-02-2026`, decided by any value that rules one out. */
 export function detectDateOrder(values: string[]): DateOrder | null {
 	for (const value of values) {
 		const parts = slashParts(value);
@@ -199,7 +199,8 @@ export function detectDateOrder(values: string[]): DateOrder | null {
 
 /**
  * Read a date and time as a UTC ISO string. Accepts ISO dates (with or without an offset),
- * `M/D/YYYY` or `D/M/YYYY` per `order`, and `D.M.YYYY`, with a 24-hour or AM/PM time.
+ * `M/D/YYYY` or `D/M/YYYY` (also with `-`) per `order`, and `D.M.YYYY`, with a 24-hour or
+ * AM/PM time.
  * Times without an offset are wall clock times in `zone`.
  */
 export function parseDateTime(value: string, order: DateOrder, zone: string): string | null {
@@ -217,7 +218,7 @@ export function parseDateTime(value: string, order: DateOrder, zone: string): st
 	let year: number, month: number, day: number;
 	if (a.length === 4 && sep !== '.') [year, month, day] = [+a, +b, +c];
 	else if (c.length !== 4) return null;
-	else if (sep === '.' || sep === '-' || order === 'dmy') [year, month, day] = [+c, +b, +a];
+	else if (sep === '.' || order === 'dmy') [year, month, day] = [+c, +b, +a];
 	else [year, month, day] = [+c, +a, +b];
 
 	let hour = +h;

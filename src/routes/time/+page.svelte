@@ -259,7 +259,7 @@
 					</label>
 				{/each}
 				<datalist id="csv-headers">
-					{#each preview?.headers ?? [] as header (header)}<option value={header}></option>{/each}
+					{#each preview?.headers ?? [] as header, i (i)}<option value={header}></option>{/each}
 				</datalist>
 			</fieldset>
 		{/if}
@@ -277,7 +277,10 @@
 	{#if preview}
 		<div role="status">
 			<p>
-				{preview.file}: {PRESETS[preview.preset]} · {preview.total} rows ready{#if preview.errorCount},
+				{preview.file}: {PRESETS[preview.preset]} · {preview.total} rows ready, dates read {preview.dateOrder ===
+				'dmy'
+					? 'day'
+					: 'month'} first{#if preview.errorCount},
 					{preview.errorCount}
 					with problems{/if}. Columns: {MAPPING.filter(([key]) => preview.mapping[key])
 					.map(([key, label]) => `${label} = ${preview.mapping[key]}`)

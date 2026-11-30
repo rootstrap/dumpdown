@@ -159,13 +159,16 @@ const entryFormSchema = z.object({
 	end: z.string().default('')
 });
 
-/** Timer form fields: what you work on and its project. */
-export function parseTimerForm(form: FormData): { title: string; project: string | null } {
-	const { title, project } = entryFormSchema.parse({
+/** Timer form fields: what you work on and its project; returns an error message if invalid. */
+export function parseTimerForm(
+	form: FormData
+): { title: string; project: string | null } | { error: string } {
+	const parsed = entryFormSchema.safeParse({
 		title: formText(form, 'title'),
 		project: formText(form, 'project')
 	});
-	return { title, project };
+	if (!parsed.success) return { error: parsed.error.issues[0].message };
+	return { title: parsed.data.title, project: parsed.data.project };
 }
 
 /**

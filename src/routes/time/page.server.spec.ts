@@ -109,6 +109,9 @@ describe('time page', () => {
 	it('starts, switches and stops the timer shown in the header', async () => {
 		const { actions, load, timer } = await setup();
 		expect(timer()).toBeNull();
+		expect(await submit(actions.startTimer, { title: 'x'.repeat(501) })).toMatchObject({
+			status: 400
+		});
 		await submit(actions.startTimer, { title: 'Write docs', project: 'dumpdown' });
 		expect(timer()).toMatchObject({ title: 'Write docs', end_at: null });
 

@@ -148,7 +148,9 @@ export const actions = {
 	},
 
 	startTimer: async ({ request }) => {
-		const { started } = startTimer(getDb(), parseTimerForm(await request.formData()));
+		const input = parseTimerForm(await request.formData());
+		if ('error' in input) return fail(400, { entryError: input.error });
+		const { started } = startTimer(getDb(), input);
 		return { timerStarted: started.id };
 	},
 
