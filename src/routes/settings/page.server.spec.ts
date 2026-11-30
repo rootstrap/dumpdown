@@ -82,8 +82,11 @@ describe('settings and time pages', () => {
 		expect(await submit(settings.actions.allDay)).toEqual({ includeAllDay: false });
 
 		const entries = () =>
-			(time.load({} as Parameters<typeof time.load>[0]) as { entries: { calendar: string }[] })
-				.entries;
+			(
+				time.load({
+					url: new URL('http://localhost/time?month=2026-11')
+				} as Parameters<typeof time.load>[0]) as { entries: { calendar: string }[] }
+			).entries;
 		expect(entries().map((e) => e.calendar)).toEqual(['Work', 'Work']);
 
 		expect(await submit(settings.actions.delete, { id: String(added.id) })).toEqual({

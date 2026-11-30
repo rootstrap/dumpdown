@@ -91,10 +91,10 @@ describe('schema', () => {
 		const insert = db.prepare(
 			'INSERT INTO time_entries (source, start_at, end_at, title, project, external_id) VALUES (?, ?, ?, ?, ?, ?)'
 		);
-		for (const source of ['calendar', 'timer', 'manual']) {
+		for (const source of ['calendar', 'timer', 'manual', 'import']) {
 			insert.run(source, '2026-11-01T09:00:00Z', '2026-11-01T10:00:00Z', 'Work', 'dd', null);
 		}
-		expect(db.prepare('SELECT COUNT(*) FROM time_entries').pluck().get()).toBe(3);
+		expect(db.prepare('SELECT COUNT(*) FROM time_entries').pluck().get()).toBe(4);
 		expect(() =>
 			insert.run('guess', '2026-11-01T09:00:00Z', '2026-11-01T10:00:00Z', 'x', null, null)
 		).toThrow(/CHECK/);
@@ -107,6 +107,37 @@ describe('schema', () => {
 		);
 		insert.run('evt-1');
 		expect(() => insert.run('evt-1')).toThrow(/UNIQUE/);
+	});
+
+	it('allows only one running timer', () => {
+		const db = createTestDb();
+		const insert = db.prepare(
+			'INSERT INTO time_entries (source, start_at, end_at) VALUES (?, ?, ?)'
+		);
+		insert.run('timer', '2026-11-01T09:00:00.000Z', '2026-11-01T10:00:00.000Z');
+		insert.run('timer', '2026-11-01T11:00:00.000Z', null);
+		insert.run('manual', '2026-11-01T11:00:00.000Z', null);
+		expect(() => insert.run('timer', '2026-11-01T12:00:00.000Z', null)).toThrow(/UNIQUE/);
+	});
+
+	it('keeps calendar entries and their cascade when rebuilding time_entries', () => {
+		const db = new Database(':memory:');
+		db.pragma('foreign_keys = ON');
+		migrate(
+			db,
+			bundledMigrations.filter((m) => m.version < 5)
+		);
+		db.prepare("INSERT INTO calendars (id, name, url) VALUES (1, 'Work', 'https://x')").run();
+		db.prepare(
+			`INSERT INTO time_entries (source, calendar_id, external_id, start_at, end_at, title)
+			VALUES ('calendar', 1, 'k', '2026-11-01T09:00:00.000Z', '2026-11-01T10:00:00.000Z', 'Standup')`
+		).run();
+		expect(migrate(db)).toContain(5);
+		expect(db.prepare('SELECT calendar_id, external_id, title FROM time_entries').all()).toEqual([
+			{ calendar_id: 1, external_id: 'k', title: 'Standup' }
+		]);
+		db.prepare('DELETE FROM calendars WHERE id = 1').run();
+		expect(db.prepare('SELECT COUNT(*) FROM time_entries').pluck().get()).toBe(0);
 	});
 
 	it('enforces foreign keys', () => {

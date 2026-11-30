@@ -1,0 +1,10 @@
+Start,End,Description,Project
+2026-11-06 09:00,2026-11-06 10:00,Good row,Ops
+yesterday,2026-11-06 10:00,Bad start,Ops
+2026-11-06 11:00,2026-11-06 10:00,Ends before start,Ops
+2026-11-06 12:00,,No end,Ops
+2026-11-06 13:00,2026-11-06 14:00
+2026-02-30 09:00,2026-02-30 10:00,Not a date,Ops
+"2026-11-06 15:00","2026-11-06 16:00","Quoted, with
+newline",Ops
+2026-11-06 17:00,2026-11-06 17:30,Last good row,
