@@ -12,9 +12,11 @@ export interface Dump {
 	status: DumpStatus;
 	created_at: string;
 	processed_at: string | null;
+	/** When the LLM last proposed tasks for this dump; set means it is waiting for review. */
+	proposed_at: string | null;
 }
 
-const COLUMNS = 'id, content, status, created_at, processed_at';
+export const DUMP_COLUMNS = 'id, content, status, created_at, processed_at, proposed_at';
 
 /**
  * Validate raw dump text: trims surrounding whitespace and rejects empty or oversized input.
@@ -33,12 +35,12 @@ export function validateDumpText(text: unknown): { text: string } | { error: str
 /** Save a new dump with status `new`. */
 export function createDump(db: Database.Database, content: string): Dump {
 	return db
-		.prepare(`INSERT INTO dumps (content) VALUES (?) RETURNING ${COLUMNS}`)
+		.prepare(`INSERT INTO dumps (content) VALUES (?) RETURNING ${DUMP_COLUMNS}`)
 		.get(content) as Dump;
 }
 
 export function getDump(db: Database.Database, id: number): Dump | undefined {
-	return db.prepare(`SELECT ${COLUMNS} FROM dumps WHERE id = ?`).get(id) as Dump | undefined;
+	return db.prepare(`SELECT ${DUMP_COLUMNS} FROM dumps WHERE id = ?`).get(id) as Dump | undefined;
 }
 
 /** Most recent dumps first, optionally filtered by status. */
@@ -48,7 +50,9 @@ export function listDumps(
 ): Dump[] {
 	const where = status ? 'WHERE status = @status' : '';
 	return db
-		.prepare(`SELECT ${COLUMNS} FROM dumps ${where} ORDER BY created_at DESC, id DESC LIMIT @limit`)
+		.prepare(
+			`SELECT ${DUMP_COLUMNS} FROM dumps ${where} ORDER BY created_at DESC, id DESC LIMIT @limit`
+		)
 		.all({ limit, status }) as Dump[];
 }
 

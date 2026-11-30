@@ -32,11 +32,27 @@ DATABASE_PATH=./data/dumpdown.db ORIGIN=http://localhost:3000 node build   # htt
 
 ## Configuration
 
-| Variable             | Default              | Purpose                                                                                                                                          |
-| -------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `DATABASE_PATH`      | `./data/dumpdown.db` | SQLite database file.                                                                                                                            |
-| `ORIGIN`             | (from request)       | Public URL of the app, e.g. `http://localhost:3000`. Needed for forms to work over plain HTTP; writes from any other origin are rejected (CSRF). |
-| `DUMPDOWN_API_TOKEN` | (unset)              | Bearer token for `POST /api/dumps`. The API is disabled (404) while unset.                                                                       |
+| Variable              | Default                  | Purpose                                                                                                                                          |
+| --------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `DATABASE_PATH`       | `./data/dumpdown.db`     | SQLite database file.                                                                                                                            |
+| `ORIGIN`              | (from request)           | Public URL of the app, e.g. `http://localhost:3000`. Needed for forms to work over plain HTTP; writes from any other origin are rejected (CSRF). |
+| `DUMPDOWN_API_TOKEN`  | (unset)                  | Bearer token for `POST /api/dumps`. The API is disabled (404) while unset.                                                                       |
+| `LLM_BASE_URL`        | `http://ollama:11434/v1` | OpenAI-compatible API root used for triage (Ollama, llama.cpp, LM Studio, OpenAI, ...).                                                          |
+| `LLM_MODEL`           | `llama3.2`               | Model name sent with each request.                                                                                                               |
+| `LLM_API_KEY`         | (unset)                  | Sent as `Authorization: Bearer` when set.                                                                                                        |
+| `LLM_TIMEOUT_SECONDS` | `120`                    | How long to wait for one LLM reply.                                                                                                              |
+
+## Triage
+
+On **Review**, _Triage all new dumps_ sends each new dump to the configured LLM, which proposes
+tasks (title, notes, project, due date). Nothing is saved as a task until you accept it: edit a
+proposal and accept it, or reject it. Once every proposal for a dump is reviewed, the dump is
+marked triaged. If the LLM finds nothing, the dump stays in the queue until you mark it triaged
+or ask again. Invalid replies are retried once. Accepted tasks are on **Tasks**, filterable by
+project.
+
+With the bundled Ollama, pull the model first: `docker compose exec ollama ollama pull llama3.2`.
+No data leaves your server unless you point `LLM_BASE_URL` at a hosted API.
 
 ## Capture API
 
