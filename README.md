@@ -78,5 +78,8 @@ docker run -d -p 3000:3000 -v dumpdown-data:/data \
   -e ORIGIN=http://localhost:3000 -e DUMPDOWN_API_TOKEN=change-me dumpdown
 ```
 
+Set `ORIGIN` to the exact URL you open the app at (for example `http://nas.local:3000`);
+otherwise saving from the inbox fails with `403 Cross-site POST requests are forbidden`.
+
 The image runs as a non-root user and stores everything in `/data`. `GET /healthz` reports
 whether the app and database are up.
