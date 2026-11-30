@@ -1,0 +1,11 @@
+.git
+.github
+.svelte-kit
+.vscode
+build
+data
+node_modules
+.env
+.env.*
+Dockerfile
+docker-compose.yml
