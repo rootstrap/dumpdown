@@ -27,8 +27,41 @@ npm run build      # production build in ./build
 Run the production build locally:
 
 ```sh
-DATABASE_PATH=./data/dumpdown.db node build   # http://localhost:3000
+DATABASE_PATH=./data/dumpdown.db ORIGIN=http://localhost:3000 node build   # http://localhost:3000
 ```
+
+## Configuration
+
+| Variable             | Default              | Purpose                                                                                                                                          |
+| -------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `DATABASE_PATH`      | `./data/dumpdown.db` | SQLite database file.                                                                                                                            |
+| `ORIGIN`             | (from request)       | Public URL of the app, e.g. `http://localhost:3000`. Needed for forms to work over plain HTTP; writes from any other origin are rejected (CSRF). |
+| `DUMPDOWN_API_TOKEN` | (unset)              | Bearer token for `POST /api/dumps`. The API is disabled (404) while unset.                                                                       |
+
+## Capture API
+
+Send a dump from anywhere with `POST /api/dumps` and `Authorization: Bearer $DUMPDOWN_API_TOKEN`.
+The body is either plain text or JSON `{"text": "..."}`; the response is `201` with the saved dump.
+
+```sh
+curl -X POST http://localhost:3000/api/dumps \
+  -H "Authorization: Bearer $DUMPDOWN_API_TOKEN" \
+  -H 'Content-Type: text/plain' \
+  --data-binary 'call the plumber about the leak'
+
+curl -X POST http://localhost:3000/api/dumps \
+  -H "Authorization: Bearer $DUMPDOWN_API_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"text": "renew passport before March"}'
+```
+
+Errors: `401` for a missing or wrong token, `400` for empty text or bad JSON, `415` for other
+content types, `404` while the API is disabled.
+
+**iOS Shortcuts:** create a shortcut with _Dictate Text_ (or _Ask for Input_), then _Get Contents
+of URL_ with URL `https://your-host/api/dumps`, Method `POST`, a header `Authorization` set to
+`Bearer <your token>`, and Request Body `JSON` with a `text` field set to the dictated text. Add it
+to the Home Screen or the Action Button for one-tap capture.
 
 ## Docker
 
@@ -41,7 +74,8 @@ Or without compose:
 
 ```sh
 docker build -t dumpdown .
-docker run -d -p 3000:3000 -v dumpdown-data:/data dumpdown
+docker run -d -p 3000:3000 -v dumpdown-data:/data \
+  -e ORIGIN=http://localhost:3000 -e DUMPDOWN_API_TOKEN=change-me dumpdown
 ```
 
 The image runs as a non-root user and stores everything in `/data`. `GET /healthz` reports

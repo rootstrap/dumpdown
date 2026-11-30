@@ -7,6 +7,10 @@ services:
       - '3000:3000'
     environment:
       DATABASE_PATH: /data/dumpdown.db
+      # The URL you open the app at; form submissions from any other origin are rejected.
+      ORIGIN: ${ORIGIN:-http://localhost:3000}
+      # Enables POST /api/dumps when set. Generate one with: openssl rand -hex 32
+      DUMPDOWN_API_TOKEN: ${DUMPDOWN_API_TOKEN:-}
     volumes:
       - dumpdown-data:/data
 

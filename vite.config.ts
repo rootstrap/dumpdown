@@ -10,7 +10,10 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
-			adapter: adapter()
+			adapter: adapter(),
+			// Origin checks run in the `handle` hook instead (see src/lib/server/csrf.ts) so that
+			// /api/* can accept text/plain from curl and iOS Shortcuts.
+			csrf: { trustedOrigins: ['*'] }
 		})
 	],
 	test: {
