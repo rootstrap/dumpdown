@@ -11,6 +11,10 @@ services:
       ORIGIN: ${ORIGIN:-http://localhost:3000}
       # Enables POST /api/dumps when set. Generate one with: openssl rand -hex 32
       DUMPDOWN_API_TOKEN: ${DUMPDOWN_API_TOKEN:-}
+      # OpenAI-compatible endpoint for task triage; defaults to the bundled Ollama.
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://ollama:11434/v1}
+      LLM_MODEL: ${LLM_MODEL:-llama3.2}
+      LLM_API_KEY: ${LLM_API_KEY:-}
     volumes:
       - dumpdown-data:/data
 

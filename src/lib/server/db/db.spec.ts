@@ -8,6 +8,7 @@ const EXPECTED_TABLES = [
 	'categories',
 	'category_rules',
 	'dumps',
+	'proposals',
 	'schema_migrations',
 	'settings',
 	'tasks',
