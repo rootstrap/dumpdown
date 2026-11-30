@@ -7,8 +7,7 @@ import {
 	dismissDump,
 	listReviewQueue,
 	listUntriagedDumps,
-	rejectProposal,
-	resetTriage
+	rejectProposal
 } from '#lib/server/proposals.ts';
 import { proposalSchema, triageDump, triageNewDumps } from '#lib/server/triage.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -33,13 +32,16 @@ function readId(form: FormData, name = 'id'): number | undefined {
 export const actions = {
 	triageAll: async () => ({ summary: await triageNewDumps(getDb(), chat()) }),
 
-	/** Throw away a dump's pending proposals and ask the LLM again. */
+	/** Ask the LLM again; the new proposals replace the pending ones only if it succeeds. */
 	retry: async ({ request }) => {
 		const db = getDb();
 		const dumpId = readId(await request.formData(), 'dumpId');
-		if (!dumpId || !resetTriage(db, dumpId)) return fail(404, { error: 'Dump not found' });
+		const dump = dumpId ? getDump(db, dumpId) : undefined;
+		if (!dump || dump.status !== 'new') return fail(404, { error: 'Dump not found' });
 		try {
-			return { retried: dumpId, proposed: await triageDump(db, getDump(db, dumpId)!, chat()) };
+			const proposed = await triageDump(db, dump, chat(), { replace: true });
+			if (proposed === null) return fail(404, { error: 'Dump not found' });
+			return { retried: dump.id, proposed };
 		} catch (error) {
 			return fail(502, { error: error instanceof Error ? error.message : String(error), dumpId });
 		}

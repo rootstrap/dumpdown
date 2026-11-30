@@ -176,14 +176,35 @@ describe('triageNewDumps', () => {
 		expect(again.fetchFn).toHaveBeenCalledTimes(1);
 	});
 
-	it('stops at the first LLM error', async () => {
+	it('skips a dump the LLM errors on and stops after two errors in a row', async () => {
+		const db = createTestDb();
+		const a = createDump(db, 'a');
+		const b = createDump(db, 'b');
+		const c = createDump(db, 'c');
+		const d = createDump(db, 'd');
+		createDump(db, 'e');
+		const chat = vi
+			.fn<Chat>()
+			.mockRejectedValueOnce(new LlmError('HTTP 400: context too long'))
+			.mockResolvedValueOnce('[{"title": "b"}]')
+			.mockRejectedValue(new LlmError('Could not reach LLM'));
+
+		const summary = await triageNewDumps(db, chat);
+		expect(summary.triaged).toBe(1);
+		expect(summary.failed.map((f) => f.dumpId)).toEqual([a.id, c.id, d.id]);
+		expect(chat).toHaveBeenCalledTimes(4);
+		expect(listReviewQueue(db).map((i) => i.dump.id)).toEqual([b.id]);
+	});
+
+	it('gives up after two LLM errors in a row', async () => {
 		const db = createTestDb();
 		createDump(db, 'a');
 		createDump(db, 'b');
+		createDump(db, 'c');
 		const chat = vi.fn<Chat>().mockRejectedValue(new LlmError('Could not reach LLM'));
 		const summary = await triageNewDumps(db, chat);
-		expect(summary).toMatchObject({ triaged: 0, failed: [{ error: 'Could not reach LLM' }] });
-		expect(chat).toHaveBeenCalledTimes(1);
-		expect(listUntriagedDumps(db)).toHaveLength(2);
+		expect(summary).toMatchObject({ triaged: 0, failed: [{ error: 'Could not reach LLM' }, {}] });
+		expect(chat).toHaveBeenCalledTimes(2);
+		expect(listUntriagedDumps(db)).toHaveLength(3);
 	});
 });

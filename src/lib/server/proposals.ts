@@ -32,19 +32,31 @@ export function listUntriagedDumps(db: Database.Database): Dump[] {
 		.all() as Dump[];
 }
 
-/** Queue the LLM's proposals for a dump and mark it as waiting for review. */
+/**
+ * Queue the LLM's proposals for a `new` dump and mark it as waiting for review. Normally this
+ * claims a dump that has not been proposed yet; with `replace`, it swaps out the pending
+ * proposals of one that has. Returns false, saving nothing, if the dump was claimed meanwhile
+ * (e.g. a second tab), triaged, archived or deleted.
+ */
 export function saveProposals(
 	db: Database.Database,
 	dumpId: number,
-	proposals: ProposalDraft[]
-): void {
+	proposals: ProposalDraft[],
+	{ replace = false }: { replace?: boolean } = {}
+): boolean {
+	const claim = db.prepare(
+		`UPDATE dumps SET proposed_at = ${NOW}
+		WHERE id = ? AND status = 'new' ${replace ? '' : 'AND proposed_at IS NULL'}`
+	);
 	const insert = db.prepare(
 		`INSERT INTO proposals (dump_id, title, notes, project, due_date)
 		VALUES (@dumpId, @title, @notes, @project, @due)`
 	);
-	db.transaction(() => {
+	return db.transaction(() => {
+		if (claim.run(dumpId).changes === 0) return false;
+		db.prepare("DELETE FROM proposals WHERE dump_id = ? AND status = 'pending'").run(dumpId);
 		for (const p of proposals) insert.run({ dumpId, ...p });
-		db.prepare(`UPDATE dumps SET proposed_at = ${NOW} WHERE id = ?`).run(dumpId);
+		return true;
 	})();
 }
 
@@ -113,17 +125,6 @@ export function rejectProposal(db: Database.Database, id: number): boolean {
 			.get(id) as { dump_id: number } | undefined;
 		if (proposal) finishDumpIfReviewed(db, proposal.dump_id);
 		return Boolean(proposal);
-	})();
-}
-
-/** Send a dump back to be triaged again, dropping its pending proposals. */
-export function resetTriage(db: Database.Database, dumpId: number): boolean {
-	return db.transaction(() => {
-		db.prepare("DELETE FROM proposals WHERE dump_id = ? AND status = 'pending'").run(dumpId);
-		return (
-			db.prepare("UPDATE dumps SET proposed_at = NULL WHERE id = ? AND status = 'new'").run(dumpId)
-				.changes > 0
-		);
 	})();
 }
 

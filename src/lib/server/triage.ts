@@ -119,11 +119,19 @@ export async function proposeTasks(
 	throw new TriageError(`The LLM did not return a valid task list: ${second.error}`);
 }
 
-/** Propose tasks for one dump and queue them for review. Returns how many were proposed. */
-export async function triageDump(db: Database.Database, dump: Dump, chat: Chat): Promise<number> {
+/**
+ * Propose tasks for one dump and queue them for review. Returns how many were proposed, or
+ * `null` if the dump was claimed, triaged or deleted while the LLM was thinking. With `replace`,
+ * the dump's pending proposals are swapped for the new ones, but only once the LLM succeeded.
+ */
+export async function triageDump(
+	db: Database.Database,
+	dump: Dump,
+	chat: Chat,
+	{ replace = false }: { replace?: boolean } = {}
+): Promise<number | null> {
 	const proposals = await proposeTasks(chat, dump.content);
-	saveProposals(db, dump.id, proposals);
-	return proposals.length;
+	return saveProposals(db, dump.id, proposals, { replace }) ? proposals.length : null;
 }
 
 export interface TriageSummary {
@@ -132,23 +140,31 @@ export interface TriageSummary {
 	failed: { dumpId: number; error: string }[];
 }
 
+/** Consecutive LLM failures (unreachable, timeout, HTTP error) after which triage gives up. */
+const MAX_CONSECUTIVE_LLM_ERRORS = 2;
+
 /**
- * Triage every `new` dump that has not been sent to the LLM yet, oldest first. A dump with an
- * invalid reply is reported and skipped. If the LLM itself fails (unreachable, timeout, HTTP
- * error) it stops there, since the remaining dumps would fail the same way.
+ * Triage every `new` dump that has not been sent to the LLM yet, oldest first. Failing dumps
+ * are reported and skipped, so one bad dump does not block the rest. After repeated LLM errors
+ * in a row it stops, since the remaining dumps would most likely fail the same way.
  */
 export async function triageNewDumps(db: Database.Database, chat: Chat): Promise<TriageSummary> {
 	const summary: TriageSummary = { triaged: 0, proposed: 0, failed: [] };
+	let llmErrors = 0;
 	for (const dump of listUntriagedDumps(db)) {
 		try {
-			summary.proposed += await triageDump(db, dump, chat);
+			const proposed = await triageDump(db, dump, chat);
+			llmErrors = 0;
+			if (proposed === null) continue;
+			summary.proposed += proposed;
 			summary.triaged++;
 		} catch (error) {
 			summary.failed.push({
 				dumpId: dump.id,
 				error: error instanceof Error ? error.message : String(error)
 			});
-			if (error instanceof LlmError) break;
+			llmErrors = error instanceof LlmError ? llmErrors + 1 : 0;
+			if (llmErrors >= MAX_CONSECUTIVE_LLM_ERRORS) break;
 		}
 	}
 	return summary;

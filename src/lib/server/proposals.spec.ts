@@ -5,9 +5,7 @@ import {
 	dismissDump,
 	getProposal,
 	listReviewQueue,
-	listUntriagedDumps,
 	rejectProposal,
-	resetTriage,
 	saveProposals
 } from './proposals';
 import { listTasks } from './tasks';
@@ -66,12 +64,19 @@ describe('proposals', () => {
 		expect(dismissDump(db, 999)).toBe(false);
 	});
 
-	it('resets a dump for another triage', () => {
-		const { db, dump } = setup();
-		expect(resetTriage(db, dump.id)).toBe(true);
-		expect(listReviewQueue(db)).toEqual([]);
-		expect(listUntriagedDumps(db).map((d) => d.id)).toEqual([dump.id]);
-		expect(db.prepare('SELECT COUNT(*) FROM proposals').pluck().get()).toBe(0);
+	it('claims a dump only once, unless replacing its pending proposals', () => {
+		const { db, dump, a } = setup();
+		expect(saveProposals(db, dump.id, [draft('Duplicate')])).toBe(false);
+		expect(listReviewQueue(db)[0].proposals).toHaveLength(2);
+
+		acceptProposal(db, a.id, draft('Call plumber'));
+		expect(saveProposals(db, dump.id, [draft('Fix tap')], { replace: true })).toBe(true);
+		expect(listReviewQueue(db)[0].proposals.map((p) => p.title)).toEqual(['Fix tap']);
+		expect(getProposal(db, a.id)?.status).toBe('accepted');
+
+		dismissDump(db, dump.id);
+		expect(saveProposals(db, dump.id, [draft('x')], { replace: true })).toBe(false);
+		expect(saveProposals(db, 999, [draft('x')])).toBe(false);
 	});
 
 	it('removes proposals with their dump', () => {

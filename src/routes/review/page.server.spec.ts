@@ -110,7 +110,7 @@ describe('review and tasks pages', () => {
 		expect(await toggle({ id: '999', done: 'true' })).toMatchObject({ status: 404 });
 	});
 
-	it('reports LLM failures and lets the user retry a dump', async () => {
+	it('reports LLM failures and keeps proposals when a retry fails', async () => {
 		const tmp = tempDbPath();
 		cleanup = tmp.cleanup;
 		vi.stubEnv('DATABASE_PATH', tmp.path);
@@ -131,10 +131,14 @@ describe('review and tasks pages', () => {
 				failed: [{ dumpId: dump.id, error: expect.stringMatching(/HTTP 500: boom/) as string }]
 			}
 		});
+		// A failed retry keeps the proposals the dump already had.
+		const { listReviewQueue, saveProposals } = await import('#lib/server/proposals.ts');
+		saveProposals(getDb(), dump.id, [{ title: 'Keep me', notes: null, project: null, due: null }]);
 		expect(await submit(review.actions.retry, { dumpId: String(dump.id) })).toMatchObject({
 			status: 502,
 			data: { error: expect.stringMatching(/HTTP 500/) as string }
 		});
+		expect(listReviewQueue(getDb())[0].proposals.map((p) => p.title)).toEqual(['Keep me']);
 		expect(await submit(review.actions.retry, { dumpId: '999' })).toMatchObject({ status: 404 });
 	});
 });
