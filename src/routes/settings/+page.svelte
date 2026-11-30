@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { resolve } from '$app/paths';
+	import { SOURCE_LABELS } from '#lib/report.ts';
 	import { relativeTime } from '#lib/time.ts';
 	import type { PageProps } from './$types';
 
@@ -18,6 +20,13 @@
 	}
 
 	const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+	let ruleField = $state<'title' | 'project' | 'source'>('title');
+	const categoryName = (id: number) => data.categories.find((c) => c.id === id)?.name ?? '?';
+	const ruleText = (rule: (typeof data.rules)[number]) =>
+		rule.field === 'source'
+			? `source is ${SOURCE_LABELS[rule.pattern as keyof typeof SOURCE_LABELS] ?? rule.pattern}`
+			: `${rule.field} ${rule.mode === 'regex' ? 'matches' : 'contains'} ${rule.mode === 'regex' ? `/${rule.pattern}/` : `"${rule.pattern}"`}`;
+
 	const summary = (r: { added: number; updated: number; removed: number }) =>
 		`${r.added} added, ${r.updated} updated, ${r.removed} removed`;
 </script>
@@ -138,6 +147,168 @@
 	</form>
 </section>
 
+<section>
+	<h2>Categories</h2>
+	<p class="muted">
+		The monthly <a href={resolve('/report')}>report</a> groups time entries into categories. Each
+		entry gets the category of the first rule below that matches it, or <em>Uncategorized</em>.
+	</p>
+	{#if data.categories.length}
+		<ul>
+			{#each data.categories as category (category.id)}
+				<li>
+					<form class="row" method="POST" action="?/updateCategory" use:enhance>
+						<input type="hidden" name="id" value={category.id} />
+						<input
+							class="color"
+							type="color"
+							name="color"
+							value={category.color}
+							aria-label="Color of {category.name}"
+						/>
+						<input
+							class="name"
+							name="name"
+							value={category.name}
+							required
+							maxlength="100"
+							aria-label="Name"
+						/>
+						<button type="submit" class="secondary">Save</button>
+						<button
+							type="submit"
+							class="link"
+							formaction="?/deleteCategory"
+							formnovalidate
+							onclick={(event) => {
+								if (!confirm(`Delete "${category.name}" and its rules?`)) event.preventDefault();
+							}}
+						>
+							Delete
+						</button>
+					</form>
+				</li>
+			{/each}
+		</ul>
+	{/if}
+	<form class="add" method="POST" action="?/addCategory" use:enhance>
+		<h3>Add a category</h3>
+		<div class="row">
+			<label>
+				Color
+				<input class="color" type="color" name="color" value={data.nextColor} />
+			</label>
+			<label>
+				Name
+				<input name="name" required maxlength="100" placeholder="Deep work" />
+			</label>
+			<button type="submit" class="primary">Add</button>
+		</div>
+	</form>
+	{#if form && 'categoryError' in form && form.categoryError}
+		<p class="error" role="alert">{form.categoryError}</p>
+	{/if}
+
+	<h3>Rules</h3>
+	{#if data.rules.length === 0}
+		<p class="muted">No rules yet: every entry is Uncategorized.</p>
+	{:else}
+		<ol class="rules">
+			{#each data.rules as rule, i (rule.id)}
+				<li>
+					<div class="row">
+						<span class="grow">
+							If {ruleText(rule)} → <strong>{categoryName(rule.category_id)}</strong>
+						</span>
+						<form method="POST" action="?/moveRule" use:enhance>
+							<input type="hidden" name="id" value={rule.id} />
+							<button
+								type="submit"
+								class="link"
+								name="dir"
+								value="up"
+								disabled={i === 0}
+								aria-label="Move up"
+							>
+								↑
+							</button>
+							<button
+								type="submit"
+								class="link"
+								name="dir"
+								value="down"
+								disabled={i === data.rules.length - 1}
+								aria-label="Move down"
+							>
+								↓
+							</button>
+							<button type="submit" class="link" formaction="?/deleteRule">Delete</button>
+						</form>
+					</div>
+				</li>
+			{/each}
+		</ol>
+	{/if}
+	{#if data.categories.length}
+		<form class="add" method="POST" action="?/addRule" use:enhance>
+			<h3>Add a rule</h3>
+			<div class="row">
+				<label>
+					Field
+					<select name="field" bind:value={ruleField}>
+						<option value="title">Title</option>
+						<option value="project">Project</option>
+						<option value="source">Source</option>
+					</select>
+				</label>
+				{#if ruleField === 'source'}
+					<label>
+						Source
+						<select name="pattern">
+							{#each Object.entries(SOURCE_LABELS) as [value, label] (value)}
+								<option {value}>{label}</option>
+							{/each}
+						</select>
+					</label>
+				{:else}
+					<label>
+						Match
+						<select name="mode">
+							<option value="keyword">contains</option>
+							<option value="regex">regex</option>
+						</select>
+					</label>
+					<label class="grow">
+						Pattern
+						<input
+							name="pattern"
+							required
+							maxlength="500"
+							placeholder="standup"
+							value={form && 'pattern' in form ? form.pattern : ''}
+						/>
+					</label>
+				{/if}
+				<label>
+					Category
+					<select name="category_id">
+						{#each data.categories as category (category.id)}
+							<option value={category.id}>{category.name}</option>
+						{/each}
+					</select>
+				</label>
+				<button type="submit" class="primary">Add rule</button>
+			</div>
+			<p class="muted small">
+				Matching ignores case. New rules go last; move them up to take precedence.
+			</p>
+		</form>
+	{/if}
+	{#if form && 'ruleError' in form && form.ruleError}
+		<p class="error" role="alert">{form.ruleError}</p>
+	{/if}
+</section>
+
 <style>
 	ul {
 		padding: 0;
@@ -189,6 +360,38 @@
 	.grow {
 		flex: 1;
 		min-width: 16rem;
+	}
+
+	select {
+		padding: 0.4rem 0.5rem;
+		font: inherit;
+		color: var(--fg);
+		background: var(--bg);
+		border: 1px solid var(--border);
+		border-radius: 6px;
+	}
+
+	input.color {
+		width: 2.5rem;
+		height: 2.1rem;
+		padding: 0.1rem;
+	}
+
+	input.name {
+		width: auto;
+	}
+
+	.rules {
+		padding-left: 1.25rem;
+	}
+
+	.rules li {
+		padding: 0.4rem 0;
+	}
+
+	.rules form {
+		display: flex;
+		gap: 0.75rem;
 	}
 
 	input:not([type='checkbox']) {

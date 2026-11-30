@@ -48,7 +48,14 @@ describe('settings and time pages', () => {
 				syncMinutes: number;
 			};
 
-		expect(load()).toEqual({ calendars: [], includeAllDay: false, syncMinutes: 30 });
+		expect(load()).toEqual({
+			calendars: [],
+			includeAllDay: false,
+			syncMinutes: 30,
+			categories: [],
+			rules: [],
+			nextColor: '#2a78d6'
+		});
 		expect(await submit(settings.actions.add, { name: 'Work', url: 'ftp://x' })).toMatchObject({
 			status: 400
 		});
@@ -96,6 +103,54 @@ describe('settings and time pages', () => {
 			status: 404
 		});
 		expect(entries()).toEqual([]);
+	});
+
+	it('manages categories and ordered rules on the settings page', async () => {
+		const { settings: page } = await setup();
+		const settings = page.actions;
+		const load = () =>
+			page.load({} as Parameters<typeof page.load>[0]) as {
+				categories: { name: string; color: string }[];
+				rules: { id: number; field: string; pattern: string }[];
+			};
+		expect(await submit(settings.addCategory, { name: ' ', color: '#2a78d6' })).toMatchObject({
+			status: 400,
+			data: { categoryError: 'Enter a name' }
+		});
+		expect(await submit(settings.addCategory, { name: 'Work', color: '#2a78d6' })).toEqual({
+			categoryAdded: 1
+		});
+		expect(await submit(settings.addCategory, { name: 'Work', color: '#2a78d6' })).toMatchObject({
+			status: 409
+		});
+		expect(
+			await submit(settings.updateCategory, { id: '1', name: 'Deep work', color: '#EB6834' })
+		).toEqual({ categoryUpdated: 1 });
+		expect(
+			await submit(settings.addRule, {
+				category_id: '1',
+				field: 'title',
+				mode: 'regex',
+				pattern: '('
+			})
+		).toMatchObject({ status: 400, data: { ruleError: 'Enter a valid regular expression' } });
+		expect(
+			await submit(settings.addRule, { category_id: '1', field: 'title', pattern: 'x' })
+		).toEqual({ ruleAdded: 1 });
+		expect(
+			await submit(settings.addRule, { category_id: '1', field: 'source', pattern: 'timer' })
+		).toEqual({ ruleAdded: 2 });
+		expect(load().rules.map((r) => r.id)).toEqual([1, 2]);
+		expect(await submit(settings.moveRule, { id: '2', dir: 'up' })).toEqual({ ruleMoved: 2 });
+		expect(load().rules.map((r) => [r.field, r.pattern])).toEqual([
+			['source', 'timer'],
+			['title', 'x']
+		]);
+		expect(load().categories).toEqual([{ id: 1, name: 'Deep work', color: '#eb6834' }]);
+		expect(await submit(settings.deleteRule, { id: '1' })).toEqual({ ruleDeleted: 1 });
+		expect(await submit(settings.deleteRule, { id: '1' })).toMatchObject({ status: 404 });
+		expect(await submit(settings.deleteCategory, { id: '1' })).toEqual({ categoryDeleted: 1 });
+		expect(await submit(settings.deleteCategory, { id: '1' })).toMatchObject({ status: 404 });
 	});
 
 	it('imports uploaded ICS files on the time page', async () => {
