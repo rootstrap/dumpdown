@@ -1,0 +1,52 @@
+name: Bug report
+description: Something does not work as described.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please do not paste API tokens, LLM API keys or ICS URLs: they are secrets.
+        Report security problems privately via a security advisory instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what you expected and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Go to ...
+        2. Click ...
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Docker image tag (e.g. `ghcr.io/rootstrap/dumpdown:0.1.0`) or git commit.
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How do you run it?
+      options:
+        - docker compose (from this repo)
+        - Prebuilt image from ghcr.io
+        - From source (node build / npm run dev)
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: llm
+    attributes:
+      label: LLM server and model
+      description: Only if the bug involves triage, e.g. Ollama 0.9 with llama3.2.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Output of `docker compose logs app`, with any secrets removed.
+      render: text

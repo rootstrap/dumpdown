@@ -1,40 +1,88 @@
 # dumpdown
 
-Self-hosted mind dump inbox, local-LLM task triage, and a monthly time audit Sankey from your calendar and timers.
+A self-hosted inbox for everything on your mind. A local LLM turns it into tasks, and a monthly
+Sankey shows where your time actually went. It is one small Docker app with your data in one
+SQLite file.
 
-## Development
+![The monthly time audit: a Sankey from source to category to project](docs/screenshots/report.png)
 
-Requires Node.js 24 (LTS) and npm.
+## Who it is for
+
+dumpdown is for self-hosters who already run, or are happy to run, [Ollama](https://ollama.com)
+or another OpenAI-compatible model server. You might want a "brain dump, then triage" workflow
+without sending private notes to a cloud service, and an honest monthly view of where your hours
+went, from your calendar plus whatever you track.
+
+## Features
+
+- **Inbox:** a fast page to dump text, plus a token-protected `POST /api/dumps` for curl, scripts
+  and iOS Shortcuts.
+- **LLM triage:** your local LLM proposes tasks (title, notes, project, due date) from each dump.
+  Nothing becomes a task until you accept it.
+- **Tasks:** accepted tasks, filterable by project.
+- **Time:** ICS calendar subscriptions and uploads, a built-in timer, manual entries and CSV
+  import from Toggl, Clockify or any CSV with start and end.
+- **Monthly time audit:** category rules (source, keyword or regex), a Sankey from source to
+  category to project, overlap handling between calendar and tracked time, and CSV export.
+- **Small to run:** one Node.js container and one SQLite file in `/data`. It runs as non-root,
+  has a health check and works with or without the bundled Ollama.
+
+| Inbox                                | Review                                 | Time                                       |
+| ------------------------------------ | -------------------------------------- | ------------------------------------------ |
+| ![Inbox](docs/screenshots/inbox.png) | ![Review](docs/screenshots/review.png) | ![Time](docs/screenshots/time.png)         |
+| **Tasks**                            | **Report**                             | **Settings**                               |
+| ![Tasks](docs/screenshots/tasks.png) | ![Report](docs/screenshots/report.png) | ![Settings](docs/screenshots/settings.png) |
+
+## Quick start
+
+You need Docker with the Compose plugin.
 
 ```sh
-npm install
-npm run dev        # http://localhost:5173
+git clone https://github.com/rootstrap/dumpdown.git
+cd dumpdown
+docker compose --profile llm up -d --build                  # dumpdown plus a local Ollama
+docker compose --profile llm exec ollama ollama pull llama3.2   # once, to download the model
 ```
 
-The SQLite database lives at `DATABASE_PATH` (default `./data/dumpdown.db`). It is created
-on first start, and pending migrations from `src/lib/server/db/migrations/` (numbered
-`NNN_name.sql` files) are applied automatically on startup.
+Open <http://localhost:3000>. Your data lives in the `dumpdown-data` volume.
 
-Checks (the same ones CI runs):
+- **Already running Ollama or another model server?** Leave out `--profile llm` and point
+  `LLM_BASE_URL` at it, for example `LLM_BASE_URL=http://192.168.1.10:11434/v1 docker compose up -d --build`.
+- **Want to look around first?** Start it with `DUMPDOWN_DEMO=1 docker compose up -d --build` to
+  fill an empty database with sample dumps, tasks and two months of time entries. Demo data is
+  only added while the database is empty, so this never touches real data. To start over without
+  the samples, run `docker compose down -v`, which deletes the volume and everything in it.
+- **Opening it at another address,** such as `http://nas.local:3000`? Set `ORIGIN` to that
+  exact URL, or saving forms fails with `403 Cross-site POST requests are forbidden`.
+
+Put settings in a `.env` file next to `docker-compose.yml` to keep them across restarts:
 
 ```sh
-npm run lint       # prettier + eslint
-npm run check      # svelte-check
-npm test           # vitest
-npm run build      # production build in ./build
+ORIGIN=http://nas.local:3000
+DUMPDOWN_API_TOKEN=paste-the-output-of-openssl-rand-hex-32
+TZ=Europe/Berlin
 ```
 
-Run the production build locally:
+## Prebuilt image
+
+Starting with the first tagged release, each release tag (`v*`) publishes a multi-arch image (`linux/amd64`, `linux/arm64`) to the GitHub
+Container Registry:
 
 ```sh
-DATABASE_PATH=./data/dumpdown.db ORIGIN=http://localhost:3000 node build   # http://localhost:3000
+docker run -d --name dumpdown -p 3000:3000 -v dumpdown-data:/data \
+  -e ORIGIN=http://localhost:3000 \
+  -e LLM_BASE_URL=http://host.docker.internal:11434/v1 --add-host host.docker.internal:host-gateway \
+  ghcr.io/rootstrap/dumpdown:latest
 ```
+
+To use it with compose, replace the `build: .` and `image: dumpdown` lines in
+`docker-compose.yml` with `image: ghcr.io/rootstrap/dumpdown:latest`.
 
 ## Configuration
 
 | Variable              | Default                  | Purpose                                                                                                                                          |
 | --------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `DATABASE_PATH`       | `./data/dumpdown.db`     | SQLite database file.                                                                                                                            |
+| `DATABASE_PATH`       | `./data/dumpdown.db`     | SQLite database file (`/data/dumpdown.db` in Docker).                                                                                            |
 | `ORIGIN`              | (from request)           | Public URL of the app, e.g. `http://localhost:3000`. Needed for forms to work over plain HTTP; writes from any other origin are rejected (CSRF). |
 | `DUMPDOWN_API_TOKEN`  | (unset)                  | Bearer token for `POST /api/dumps`. The API is disabled (404) while unset.                                                                       |
 | `LLM_BASE_URL`        | `http://ollama:11434/v1` | OpenAI-compatible API root used for triage (Ollama, llama.cpp, LM Studio, OpenAI, ...).                                                          |
@@ -44,6 +92,7 @@ DATABASE_PATH=./data/dumpdown.db ORIGIN=http://localhost:3000 node build   # htt
 | `ICS_SYNC_MINUTES`    | `60`                     | Minutes between automatic syncs of subscribed ICS calendars; `0` turns automatic sync off.                                                       |
 | `TZ`                  | (server zone)            | Time zone for calendar events without one (floating times, all-day events), e.g. `Europe/Berlin`.                                                |
 | `BODY_SIZE_LIMIT`     | `512K` (`20M` in Docker) | Largest accepted request body; raise it if a large ICS upload is rejected with 413.                                                              |
+| `DUMPDOWN_DEMO`       | (unset)                  | `1` fills an empty database with sample data on start. Does nothing once the database has data.                                                  |
 
 ## Triage
 
@@ -54,7 +103,7 @@ marked triaged. If the LLM finds nothing, the dump stays in the queue until you 
 or ask again. Invalid replies are retried once. Accepted tasks are on **Tasks**, filterable by
 project.
 
-With the bundled Ollama, pull the model first: `docker compose exec ollama ollama pull llama3.2`.
+With the bundled Ollama, pull the model first: `docker compose --profile llm exec ollama ollama pull llama3.2`.
 No data leaves your server unless you point `LLM_BASE_URL` at a hosted API.
 
 ## Calendars
@@ -138,14 +187,25 @@ of URL_ with URL `https://your-host/api/dumps`, Method `POST`, a header `Authori
 `Bearer <your token>`, and Request Body `JSON` with a `text` field set to the dictated text. Add it
 to the Home Screen or the Action Button for one-tap capture.
 
-## Docker
+## Privacy
 
-```sh
-docker compose up -d --build                  # app on http://localhost:3000, data in the dumpdown-data volume
-docker compose --profile llm up -d --build    # also start a local Ollama at http://ollama:11434
-```
+dumpdown has no telemetry, no analytics and no accounts, and it loads nothing from CDNs. Everything
+you save stays in your SQLite file. The app makes outgoing requests to exactly two kinds of
+places, both set by you:
 
-Or without compose:
+- the LLM endpoint in `LLM_BASE_URL`, when you triage dumps;
+- the ICS calendar URLs you subscribe to on **Settings**.
+
+With the bundled Ollama, nothing leaves your server. If you point `LLM_BASE_URL` at a hosted
+API, the text of the dumps you triage is sent there.
+
+## Docker details
+
+The image runs as a non-root user and stores everything in `/data`. `GET /healthz` reports
+whether the app and database are up, and the image's health check uses it. Back up the app by
+copying the `/data` volume, ideally while the container is stopped.
+
+Build and run the image without compose:
 
 ```sh
 docker build -t dumpdown .
@@ -153,8 +213,54 @@ docker run -d -p 3000:3000 -v dumpdown-data:/data \
   -e ORIGIN=http://localhost:3000 -e DUMPDOWN_API_TOKEN=change-me dumpdown
 ```
 
-Set `ORIGIN` to the exact URL you open the app at (for example `http://nas.local:3000`);
-otherwise saving from the inbox fails with `403 Cross-site POST requests are forbidden`.
+## Development
 
-The image runs as a non-root user and stores everything in `/data`. `GET /healthz` reports
-whether the app and database are up.
+Requires Node.js 24 (LTS) and npm.
+
+```sh
+npm install
+npm run dev        # http://localhost:5173
+DUMPDOWN_DEMO=1 DATABASE_PATH=./data/demo.db npm run dev   # the same, with sample data
+```
+
+The SQLite database lives at `DATABASE_PATH` (default `./data/dumpdown.db`). It is created
+on first start, and pending migrations from `src/lib/server/db/migrations/` (numbered
+`NNN_name.sql` files) are applied automatically on startup.
+
+Checks (the same ones CI runs):
+
+```sh
+npm run lint       # prettier + eslint
+npm run check      # svelte-check
+npm test           # vitest
+npm run build      # production build in ./build
+```
+
+Run the production build locally:
+
+```sh
+DATABASE_PATH=./data/dumpdown.db ORIGIN=http://localhost:3000 node build   # http://localhost:3000
+```
+
+`npm run screenshots` rebuilds the app, starts it in demo mode on a throwaway database and
+saves the pictures in `docs/screenshots/`. It drives your installed Google Chrome through
+`playwright-core`. Set `CHROME_PATH` to use another Chromium build.
+
+## Roadmap
+
+Ideas, roughly in order. Open an issue if one of them matters to you:
+
+- Edit, reschedule and prioritize tasks; export tasks to CalDAV or Markdown.
+- Weekly view and year-over-year comparison in the report.
+- Optional single-user login for exposing the app without a reverse proxy doing auth.
+- Mobile-friendly capture page that works offline as a PWA.
+- Per-dump triage with a custom prompt, and streaming LLM replies.
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for how
+to set up, the checks to run and what makes a change easy to merge.
+
+## License
+
+[MIT](LICENSE)
