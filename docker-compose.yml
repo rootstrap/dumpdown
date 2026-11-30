@@ -16,6 +16,12 @@ services:
       LLM_MODEL: ${LLM_MODEL:-llama3.2}
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-120}
+      # Minutes between automatic syncs of subscribed ICS calendars; 0 turns it off.
+      ICS_SYNC_MINUTES: ${ICS_SYNC_MINUTES:-60}
+      # Time zone for floating and all-day calendar events, e.g. Europe/Berlin.
+      TZ: ${TZ:-UTC}
+      # Largest accepted request body, e.g. for ICS file uploads.
+      BODY_SIZE_LIMIT: ${BODY_SIZE_LIMIT:-20M}
     volumes:
       - dumpdown-data:/data
 

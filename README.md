@@ -41,6 +41,9 @@ DATABASE_PATH=./data/dumpdown.db ORIGIN=http://localhost:3000 node build   # htt
 | `LLM_MODEL`           | `llama3.2`               | Model name sent with each request.                                                                                                               |
 | `LLM_API_KEY`         | (unset)                  | Sent as `Authorization: Bearer` when set.                                                                                                        |
 | `LLM_TIMEOUT_SECONDS` | `120`                    | How long to wait for one LLM reply.                                                                                                              |
+| `ICS_SYNC_MINUTES`    | `60`                     | Minutes between automatic syncs of subscribed ICS calendars; `0` turns automatic sync off.                                                       |
+| `TZ`                  | (server zone)            | Time zone for calendar events without one (floating times, all-day events), e.g. `Europe/Berlin`.                                                |
+| `BODY_SIZE_LIMIT`     | `512K` (`20M` in Docker) | Largest accepted request body; raise it if a large ICS upload is rejected with 413.                                                              |
 
 ## Triage
 
@@ -53,6 +56,24 @@ project.
 
 With the bundled Ollama, pull the model first: `docker compose exec ollama ollama pull llama3.2`.
 No data leaves your server unless you point `LLM_BASE_URL` at a hosted API.
+
+## Calendars
+
+On **Settings**, add an ICS URL with a name: for example a Nextcloud calendar's export link or
+Google Calendar's _secret address in iCal format_ (`webcal://` links work too). It syncs right
+away, then every `ICS_SYNC_MINUTES`, or whenever you press _Sync now_. On **Time** you can also
+upload an `.ics` file.
+
+Events from the last 13 months to one month ahead become calendar time entries, with recurring
+events expanded (including moved, cancelled and excluded instances). Each occurrence is keyed by
+its UID and original start, so syncing again updates changed events instead of duplicating them,
+and events that disappear from a feed are removed. Entries older than the window are kept as
+history. Uploaded files only add and update events, since a file is not a full feed; _Remove
+uploaded events_ on **Time** clears them. All-day events are skipped unless you turn on _Import
+all-day events_.
+
+ICS links are secrets: the app only shows their host and never logs them. Calendars are the only
+URLs the app fetches besides the LLM endpoint.
 
 ## Capture API
 
