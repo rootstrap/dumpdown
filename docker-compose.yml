@@ -22,6 +22,8 @@ services:
       TZ: ${TZ:-UTC}
       # Largest accepted request body, e.g. for ICS file uploads.
       BODY_SIZE_LIMIT: ${BODY_SIZE_LIMIT:-20M}
+      # Set to 1 to fill an empty database with sample data to try the app out.
+      DUMPDOWN_DEMO: ${DUMPDOWN_DEMO:-}
     volumes:
       - dumpdown-data:/data
 
