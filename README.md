@@ -1,5 +1,7 @@
 # dumpdown
 
+Created using [Rootshift](https://rootshift.ai), by [Rootstrap](https://www.rootstrap.com).
+
 A self-hosted inbox for everything on your mind. A local LLM turns it into tasks, and a monthly
 Sankey shows where your time actually went. It is one small Docker app with your data in one
 SQLite file.
