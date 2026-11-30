@@ -1,0 +1,24 @@
+services:
+  app:
+    build: .
+    image: dumpdown
+    restart: unless-stopped
+    ports:
+      - '3000:3000'
+    environment:
+      DATABASE_PATH: /data/dumpdown.db
+    volumes:
+      - dumpdown-data:/data
+
+  # Optional local LLM. Start with: docker compose --profile llm up -d
+  # From the app it is reachable at http://ollama:11434
+  ollama:
+    image: ollama/ollama
+    profiles: ['llm']
+    restart: unless-stopped
+    volumes:
+      - ollama-models:/root/.ollama
+
+volumes:
+  dumpdown-data:
+  ollama-models:
