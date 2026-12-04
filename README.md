@@ -15,6 +15,11 @@ or another OpenAI-compatible model server. You might want a "brain dump, then tr
 without sending private notes to a cloud service, and an honest monthly view of where your hours
 went, from your calendar plus whatever you track.
 
+It was inspired by a question on r/selfhosted,
+[Who's built a mind dump, time tracker, to-do list...?](https://www.reddit.com/r/selfhosted/comments/1y6vyas/whos_built_mind_dump_time_tracker_to_do_list/),
+where people described dumping thoughts into notes and losing them, while calendar and timer data
+never added up to a clear picture of the month.
+
 ## Features
 
 - **Inbox:** a fast page to dump text, plus a token-protected `POST /api/dumps` for curl, scripts
@@ -67,8 +72,8 @@ TZ=Europe/Berlin
 
 ## Prebuilt image
 
-Starting with the first tagged release, each release tag (`v*`) publishes a multi-arch image (`linux/amd64`, `linux/arm64`) to the GitHub
-Container Registry:
+Each release tag (`v*`, starting with `v0.1.0`) publishes a multi-arch image (`linux/amd64`,
+`linux/arm64`) to the GitHub Container Registry:
 
 ```sh
 docker run -d --name dumpdown -p 3000:3000 -v dumpdown-data:/data \
@@ -215,9 +220,23 @@ docker run -d -p 3000:3000 -v dumpdown-data:/data \
   -e ORIGIN=http://localhost:3000 -e DUMPDOWN_API_TOKEN=change-me dumpdown
 ```
 
-## Development
+## Install from source
 
-Requires Node.js 24 (LTS) and npm.
+Requires Node.js 24 (LTS), npm, and a C++ toolchain (`python3`, `make`, `g++`; on Debian or
+Ubuntu `apt install python3 make g++`) because `better-sqlite3` is compiled during install.
+
+```sh
+git clone https://github.com/rootstrap/dumpdown.git
+cd dumpdown
+npm ci
+npm run build
+DATABASE_PATH=./data/dumpdown.db ORIGIN=http://localhost:3000 DUMPDOWN_API_TOKEN=change-me node build
+```
+
+Open <http://localhost:3000>. Set `LLM_BASE_URL` to your model server, for example
+`http://localhost:11434/v1` for a local Ollama, to use triage.
+
+## Development
 
 ```sh
 npm install
@@ -248,6 +267,14 @@ DATABASE_PATH=./data/dumpdown.db ORIGIN=http://localhost:3000 node build   # htt
 saves the pictures in `docs/screenshots/`. It drives your installed Google Chrome through
 `playwright-core`. Set `CHROME_PATH` to use another Chromium build.
 
+## Known limitations
+
+- Single user, no login. Put it behind a reverse proxy with auth (or keep it on your LAN) if you
+  expose it.
+- Triage runs on demand from **Review**, not automatically on every new dump.
+- Tasks are a simple list: no editing after acceptance, no reminders and no sync to other apps yet.
+- The report is monthly only.
+
 ## Roadmap
 
 Ideas, roughly in order. Open an issue if one of them matters to you:
@@ -265,4 +292,4 @@ to set up, the checks to run and what makes a change easy to merge.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Created using [Rootshift](https://rootshift.ai), by [Rootstrap](https://www.rootstrap.com).
